@@ -7,14 +7,17 @@ public partial class App : Application
 {
     private readonly IAppStateService _state;
     private readonly IDeepLinkService _deepLinks;
+    private readonly ISyncService _sync;
     private readonly ILogger<App> _log;
 
-    public App(IAppStateService state, IThemeService theme, IDeepLinkService deepLinks, ILogger<App> log)
+    public App(IAppStateService state, IThemeService theme, IDeepLinkService deepLinks,
+        ISyncService sync, ILogger<App> log)
     {
         InitializeComponent();
 
         _state = state;
         _deepLinks = deepLinks;
+        _sync = sync;
         _log = log;
 
         // Apply the saved light/dark/system choice before any page is created.
@@ -27,7 +30,17 @@ public partial class App : Application
     {
         var window = new Window(new AppShell(_state, _deepLinks)) { Title = "CS2 Case Opener" };
 
-        window.Created += (_, _) => _log.LogInformation("Window: Created");
+        window.Created += (_, _) =>
+        {
+            _log.LogInformation("Window: Created");
+
+            // Start watching the network and send any changes that were still queued when the app last closed.
+            _ = Task.Run(async () =>
+            {
+                try { await _sync.InitializeAsync(); }
+                catch (Exception ex) { _log.LogError(ex, "Sync initialisation failed"); }
+            });
+        };
         window.Activated += (_, _) => _log.LogInformation("Window: Activated (came to the foreground)");
 
         window.Deactivated += (_, _) =>

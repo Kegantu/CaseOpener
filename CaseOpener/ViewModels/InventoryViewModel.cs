@@ -12,14 +12,16 @@ public sealed partial class InventoryViewModel : ObservableObject
     private readonly IWalletService _wallet;
     private readonly IDialogService _dialogs;
     private readonly IAppStateService _state;
+    private readonly ISyncService _sync;
 
     public InventoryViewModel(IInventoryService inventory, IWalletService wallet, IDialogService dialogs,
-        IAppStateService state)
+        IAppStateService state, ISyncService sync)
     {
         _inventory = inventory;
         _wallet = wallet;
         _dialogs = dialogs;
         _state = state;
+        _sync = sync;
 
         Filters = new ObservableCollection<RarityFilterViewModel>
         {
@@ -43,8 +45,25 @@ public sealed partial class InventoryViewModel : ObservableObject
         _inventory.Items.CollectionChanged += (_, _) => Refresh();
         _wallet.PropertyChanged += (_, _) => OnPropertyChanged(nameof(BalanceText));
 
+        // "Offline · 3 change(s) waiting" etc. (the sync service can raise these from a background thread)
+        _sync.PropertyChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            OnPropertyChanged(nameof(SyncStatusText));
+            OnPropertyChanged(nameof(IsOffline));
+        });
+
         Refresh();
     }
+
+    public string SyncStatusText => _sync.StatusText;
+    public bool IsOffline => _sync.IsOffline;
+
+    /// <summary>The add / edit form; null while it is closed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditorOpen))]
+    private ItemEditorViewModel? editor;
+
+    public bool IsEditorOpen => Editor is not null;
 
     public ObservableCollection<RarityFilterViewModel> Filters { get; }
 
@@ -93,13 +112,36 @@ public sealed partial class InventoryViewModel : ObservableObject
     [RelayCommand]
     private void ToggleSort() => SortByRarity = !SortByRarity;
 
-    /// <summary>Rebuilds the list from the inventory service. The page calls it when the tab is shown.</summary>
+    /// <summary>
+    /// Loads the inventory from the database (through the repository) into the observable collection
+    /// and refreshes the list. The page runs it every time the tab is shown.
+    /// </summary>
     [RelayCommand]
-    private void Reload()
+    private async Task LoadAsync()
     {
         OnPropertyChanged(nameof(BalanceText));
+
+        try
+        {
+            await _inventory.LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[CaseOpener] Could not load the inventory: {ex}");
+        }
+
         Refresh();
     }
+
+    [RelayCommand]
+    private void AddItem() =>
+        Editor = new ItemEditorViewModel(_inventory, _dialogs, existing: null, close: CloseEditor);
+
+    [RelayCommand]
+    private void EditItem(InventoryItem item) =>
+        Editor = new ItemEditorViewModel(_inventory, _dialogs, item, CloseEditor);
+
+    private void CloseEditor() => Editor = null;
 
     /// <summary>Sells one item. Covert and Rare Special items ask for confirmation first.</summary>
     [RelayCommand]
@@ -114,8 +156,8 @@ public sealed partial class InventoryViewModel : ObservableObject
             if (!ok) return;
         }
 
-        // Remove() is false if the item is already gone (e.g. a double tap), so coins are paid once.
-        if (_inventory.Remove(item.Id)) _wallet.Add(item.Value);
+        // RemoveAsync is false if the item is already gone (e.g. a double tap), so coins are paid once.
+        if (await _inventory.RemoveAsync(item.Id)) _wallet.Add(item.Value);
     }
 
     /// <summary>Sells everything the current filter/search shows, after confirming the total.</summary>
@@ -134,7 +176,7 @@ public sealed partial class InventoryViewModel : ObservableObject
 
         var paid = 0;
         foreach (var t in targets)
-            if (_inventory.Remove(t.Id)) paid += t.Value;
+            if (await _inventory.RemoveAsync(t.Id)) paid += t.Value;
 
         _wallet.Add(paid);
     }
@@ -148,7 +190,8 @@ public sealed partial class InventoryViewModel : ObservableObject
             .Where(i => rarity is null || i.Rarity == rarity)
             .Where(i => query.Length == 0 ||
                         i.Item.FullName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        i.CaseName.Contains(query, StringComparison.OrdinalIgnoreCase));
+                        i.CaseName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        i.Nickname.Contains(query, StringComparison.OrdinalIgnoreCase));
 
         result = SortByRarity
             ? result.OrderByDescending(i => i.Rarity).ThenByDescending(i => i.Value)

@@ -1,3 +1,4 @@
+using CaseOpener.Data;
 using CaseOpener.Services;
 using CaseOpener.ViewModels;
 using CaseOpener.Views;
@@ -27,6 +28,14 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDeepLinkService, DeepLinkService>();
         builder.Services.AddSingleton<IPricingService, PricingService>();
         builder.Services.AddSingleton<IDialogService, DialogService>();
+
+        // Database, repositories, encryption and offline-first sync
+        builder.Services.AddSingleton<IAppDatabase, AppDatabase>();
+        builder.Services.AddSingleton<IEncryptionService, EncryptionService>();
+        builder.Services.AddSingleton<IInventoryRepository, InventoryRepository>();
+        builder.Services.AddSingleton<ISyncQueueRepository, SyncQueueRepository>();
+        builder.Services.AddSingleton<IInventoryApi, LocalInventoryApi>();   // swap for an HttpClient-based API
+        builder.Services.AddSingleton<ISyncService, SyncService>();
         builder.Services.AddSingleton<IInventoryService, InventoryService>();
 
         // MVVM
@@ -37,9 +46,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<SettingsPage>();
 
-        builder.Logging.AddDebug();
 #if DEBUG
-        
+        builder.Logging.AddDebug();
 #endif
         return builder.Build();
     }

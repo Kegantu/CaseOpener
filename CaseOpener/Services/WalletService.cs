@@ -9,11 +9,18 @@ public interface IWalletService : System.ComponentModel.INotifyPropertyChanged
     void Add(int amount);
 }
 
-/// <summary>In-memory wallet. Swap for a persisted implementation (Preferences / SQLite) later.</summary>
+/// <summary>
+/// The coin balance. Saved in Preferences so it matches the inventory stored in the database
+/// (otherwise selling items and restarting would reset the coins).
+/// </summary>
 public sealed partial class WalletService : ObservableObject, IWalletService
 {
+    private const string PreferenceKey = "wallet.balance";
+
     [ObservableProperty]
-    private int balance = 5000;
+    private int balance = Preferences.Get(PreferenceKey, 5000);
+
+    partial void OnBalanceChanged(int value) => Preferences.Set(PreferenceKey, value);
 
     public bool TrySpend(int amount)
     {

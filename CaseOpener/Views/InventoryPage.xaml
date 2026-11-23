@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:CaseOpener.ViewModels"
              xmlns:models="clr-namespace:CaseOpener.Models"
              xmlns:conv="clr-namespace:CaseOpener.Converters"
+             xmlns:views="clr-namespace:CaseOpener.Views"
              x:Class="CaseOpener.Views.InventoryPage"
              x:DataType="vm:InventoryViewModel"
              Title="Inventory"
@@ -16,6 +17,7 @@
         <conv:RarityToGlowConverter x:Key="RarityGlow" />
     </ContentPage.Resources>
 
+    <Grid>
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" Padding="24,20,24,0">
 
         <!-- Header -->
@@ -23,6 +25,14 @@
             <VerticalStackLayout Spacing="4">
                 <Label Text="Inventory" Style="{StaticResource PageTitle}" />
                 <Label Text="{Binding CountText}" Style="{StaticResource Muted}" />
+                <!-- offline-first status: how many local changes still wait for the server -->
+                <Label Text="{Binding SyncStatusText}" Style="{StaticResource Muted}" FontAttributes="Bold">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsOffline}" Value="True">
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource DangerLight}, Dark={StaticResource DangerDark}}" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
             </VerticalStackLayout>
 
             <Border Grid.Column="1" Style="{StaticResource ChipBorder}" VerticalOptions="Start"
@@ -34,7 +44,7 @@
 
         <!-- Search, sort, rarity filters -->
         <VerticalStackLayout Grid.Row="1" Spacing="12">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                 <Border Style="{StaticResource ChipBorder}" Padding="16,0">
                     <Entry Placeholder="Search skins or cases…" Text="{Binding SearchText}"
                            TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}"
@@ -43,7 +53,9 @@
                 </Border>
                 <Button Grid.Column="1" Text="{Binding SortLabel}" Command="{Binding ToggleSortCommand}"
                         Style="{StaticResource GhostButton}" HeightRequest="44" Padding="18,0" />
-                <Button Grid.Column="2" Text="{Binding SellAllText}" Command="{Binding SellAllShownCommand}"
+                <Button Grid.Column="2" Text="＋ Add item" Command="{Binding AddItemCommand}"
+                        Style="{StaticResource GhostButton}" HeightRequest="44" Padding="18,0" />
+                <Button Grid.Column="3" Text="{Binding SellAllText}" Command="{Binding SellAllShownCommand}"
                         IsVisible="{Binding HasItems}"
                         BackgroundColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" TextColor="{AppThemeBinding Light={StaticResource AccentTextLight}, Dark={StaticResource AccentTextDark}}"
                         FontAttributes="Bold" CornerRadius="12" HeightRequest="44" Padding="18,0" />
@@ -120,17 +132,27 @@
                                 <Label Text="{Binding Item.Finish}" FontSize="15" FontAttributes="Bold"
                                        TextColor="{Binding Rarity, Converter={StaticResource RarityColor}}"
                                        MaxLines="1" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding NicknameText}" IsVisible="{Binding HasNickname}"
+                                       Style="{StaticResource Muted}" FontAttributes="Italic" FontSize="12"
+                                       MaxLines="1" LineBreakMode="TailTruncation" />
                                 <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}"
                                        FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" />
                                 <Label Text="{Binding FromText}" Style="{StaticResource Muted}"
                                        FontSize="11" Opacity="0.7" MaxLines="1" LineBreakMode="TailTruncation" />
-                                <Button Text="{Binding SellText}"
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,8,0,0">
+                                    <Button Text="Edit"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:InventoryViewModel}}, x:DataType=vm:InventoryViewModel, Path=EditItemCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Style="{StaticResource GhostButton}"
+                                            FontSize="12" CornerRadius="8" HeightRequest="36" Padding="12,0" />
+                                    <Button Text="{Binding SellText}"
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:InventoryViewModel}}, x:DataType=vm:InventoryViewModel, Path=SellCommand}"
                                         CommandParameter="{Binding .}"
                                         BackgroundColor="Transparent" BorderColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
                                         BorderWidth="1" TextColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
                                         FontSize="12" FontAttributes="Bold" CornerRadius="8"
-                                        HeightRequest="36" Padding="0" Margin="0,8,0,0" />
+                                        HeightRequest="36" Padding="0" Grid.Column="1" />
+                                </Grid>
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -148,5 +170,11 @@
             <Label Text="Open a case in the Store tab and your drops will show up here."
                    Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
         </VerticalStackLayout>
+    </Grid>
+
+        <!-- Add / edit form (overlay) -->
+        <Grid IsVisible="{Binding IsEditorOpen}">
+            <views:ItemEditorView BindingContext="{Binding Editor}" />
+        </Grid>
     </Grid>
 </ContentPage>

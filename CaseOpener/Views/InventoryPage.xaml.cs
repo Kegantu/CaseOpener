@@ -20,8 +20,8 @@ public partial class InventoryPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _log.LogInformation("InventoryPage appearing: reloading data");
-        if (BindingContext is InventoryViewModel vm) vm.ReloadCommand.Execute(null);
+        _log.LogInformation("InventoryPage appearing: loading inventory from the database");
+        if (BindingContext is InventoryViewModel vm) vm.LoadCommand.Execute(null);
     }
 
     protected override void OnDisappearing()

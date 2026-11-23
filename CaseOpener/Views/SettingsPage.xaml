@@ -46,6 +46,30 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
+            <!-- Offline-first sync -->
+            <VerticalStackLayout Spacing="12">
+                <Label Text="SYNC (OFFLINE-FIRST)" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                <Label Style="{StaticResource Muted}"
+                       Text="Inventory changes are saved to the local database first and queued. The queue is sent to the server as soon as a connection is available." />
+
+                <Border Style="{StaticResource TileBorder}" Padding="18,14">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Simulate offline mode" Style="{StaticResource CardTitle}" />
+                            <Label Text="Pretend the device has no network (for testing). Changes wait in the queue until you turn it off."
+                                   Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding SimulateOffline}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Label Text="{Binding SyncStatusText}" Style="{StaticResource CardTitle}" />
+                <Label Text="{Binding ServerCountText}" Style="{StaticResource Muted}" />
+
+                <Button Text="Sync now" Command="{Binding SyncNowCommand}"
+                        Style="{StaticResource GhostButton}" HeightRequest="44" />
+            </VerticalStackLayout>
+
             <!-- Deep links -->
             <VerticalStackLayout Spacing="12">
                 <Label Text="DEEP LINKS" Style="{StaticResource Muted}" FontAttributes="Bold" />

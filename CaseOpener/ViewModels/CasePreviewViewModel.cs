@@ -89,6 +89,7 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task OpenCaseAsync()
     {
+        System.Diagnostics.Debug.WriteLine($"[CaseOpener] OpenCase started: {Model.Name}");
         if (!_wallet.TrySpend(Model.Price)) return;
 
         LastResult = null; // hides the previous result
@@ -108,7 +109,18 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
         finally
         {
             IsSpinning = false;
-            _inventory.Add(result, Model.Name); // the coins are spent, so the item is always kept
+            try
+            {
+                // the coins are spent, so the item is always kept (saved to the database + sync queue)
+                await _inventory.AddAsync(result, Model.Name);
+            }
+            catch (Exception ex)
+            {
+                // still show the result screen even if the database failed
+                System.Diagnostics.Debug.WriteLine($"[CaseOpener] Could not save the drop: {ex}");
+            }
+            System.Diagnostics.Debug.WriteLine(
+                $"[CaseOpener] Saved {result.Item.FullName}; inventory now has {_inventory.Items.Count} item(s)");
             LastResult = result;
             IsOpening = false;
         }
