@@ -4,7 +4,7 @@ namespace CaseOpener;
 
 public partial class AppShell : Shell
 {
-    private static readonly string[] Routes = { "store", "inventory", "settings" };
+    private static readonly string[] Routes = { "store", "inventory", "settings", "logs" };
 
     private readonly IAppStateService _state;
 

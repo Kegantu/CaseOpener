@@ -2,6 +2,7 @@ using CaseOpener.Models;
 using CaseOpener.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace CaseOpener.ViewModels;
 
@@ -17,10 +18,12 @@ public sealed partial class ItemEditorViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly InventoryItem? _existing;
     private readonly Action _close;
+    private readonly ILogger _log;
 
-    public ItemEditorViewModel(IInventoryService inventory, IDialogService dialogs,
+    public ItemEditorViewModel(IInventoryService inventory, IDialogService dialogs, ILogger log,
         InventoryItem? existing, Action close)
     {
+        _log = log;
         _inventory = inventory;
         _dialogs = dialogs;
         _existing = existing;
@@ -76,6 +79,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject
                 if (string.IsNullOrWhiteSpace(Weapon) || string.IsNullOrWhiteSpace(Finish))
                 {
                     Error = "Weapon and finish are required.";
+                    _log.LogDebug("Editor validation failed: weapon/finish empty");
                     return;
                 }
 
@@ -100,6 +104,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            _log.LogError(ex, "Could not save item in the editor (new: {IsNew})", IsNew);
             Error = $"Could not save: {ex.Message}";
         }
     }
@@ -122,6 +127,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            _log.LogError(ex, "Could not delete item {Id}", _existing.Id);
             Error = $"Could not delete: {ex.Message}";
         }
     }

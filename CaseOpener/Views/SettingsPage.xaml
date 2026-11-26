@@ -89,6 +89,20 @@
                 <Label Text="{Binding DeepLinkStatus}" Style="{StaticResource Muted}" />
             </VerticalStackLayout>
 
+            <!-- Diagnostics -->
+            <VerticalStackLayout Spacing="12">
+                <Label Text="DIAGNOSTICS" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                <Label Style="{StaticResource Muted}"
+                       Text="Create log entries on purpose to try the logging. Results appear on the Logs tab." />
+
+                <Button Text="Write test log entries" Command="{Binding WriteTestLogsCommand}"
+                        Style="{StaticResource GhostButton}" HeightRequest="44" />
+                <Button Text="Fail a background task" Command="{Binding FailBackgroundTaskCommand}"
+                        Style="{StaticResource GhostButton}" HeightRequest="44" />
+                <Button Text="Crash the app (unhandled exception)" Command="{Binding CrashAppCommand}"
+                        Style="{StaticResource GhostButton}" HeightRequest="44" />
+            </VerticalStackLayout>
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

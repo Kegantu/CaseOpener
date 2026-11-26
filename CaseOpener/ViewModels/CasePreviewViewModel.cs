@@ -3,6 +3,7 @@ using CaseOpener.Models;
 using CaseOpener.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace CaseOpener.ViewModels;
 
@@ -22,10 +23,12 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
     private readonly IInventoryService _inventory;
     private readonly IDropService _drops;
     private readonly Action _close;
+    private readonly ILogger _log;
 
     public CasePreviewViewModel(CaseModel model, IWalletService wallet, IInventoryService inventory,
-        IDropService drops, Action close)
+        IDropService drops, ILogger log, Action close)
     {
+        _log = log;
         Model = model;
         _wallet = wallet;
         _inventory = inventory;
@@ -89,8 +92,14 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task OpenCaseAsync()
     {
-        System.Diagnostics.Debug.WriteLine($"[CaseOpener] OpenCase started: {Model.Name}");
-        if (!_wallet.TrySpend(Model.Price)) return;
+        if (!_wallet.TrySpend(Model.Price))
+        {
+            _log.LogWarning("Case {Case} not opened: not enough coins ({Balance} < {Price})",
+                Model.Name, _wallet.Balance, Model.Price);
+            return;
+        }
+
+        _log.LogInformation("Opening case {Case} for {Price} coins", Model.Name, Model.Price);
 
         LastResult = null; // hides the previous result
         IsOpening = true;
@@ -117,10 +126,10 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
             catch (Exception ex)
             {
                 // still show the result screen even if the database failed
-                System.Diagnostics.Debug.WriteLine($"[CaseOpener] Could not save the drop: {ex}");
+                _log.LogError(ex, "Could not save the drop {Item} from {Case}", result.Item.FullName, Model.Name);
             }
-            System.Diagnostics.Debug.WriteLine(
-                $"[CaseOpener] Saved {result.Item.FullName}; inventory now has {_inventory.Items.Count} item(s)");
+            _log.LogInformation("Case {Case} dropped {Item} ({Rarity}, {Wear}, StatTrak={StatTrak})",
+                Model.Name, result.Item.FullName, result.Item.Rarity, result.Wear, result.StatTrak);
             LastResult = result;
             IsOpening = false;
         }

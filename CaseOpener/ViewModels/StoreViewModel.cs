@@ -3,6 +3,7 @@ using CaseOpener.Models;
 using CaseOpener.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace CaseOpener.ViewModels;
 
@@ -13,10 +14,12 @@ public sealed partial class StoreViewModel : ObservableObject
     private readonly IInventoryService _inventory;
     private readonly IDropService _drops;
     private readonly IAppStateService _state;
+    private readonly ILogger<StoreViewModel> _log;
 
     public StoreViewModel(ICaseCatalog catalog, IWalletService wallet, IInventoryService inventory,
-        IDropService drops, IAppStateService state)
+        IDropService drops, IAppStateService state, ILogger<StoreViewModel> log)
     {
+        _log = log;
         _catalog = catalog;
         _wallet = wallet;
         _inventory = inventory;
@@ -82,7 +85,11 @@ public sealed partial class StoreViewModel : ObservableObject
     /// <summary>Opens the preview for a case by id (used by deep links). False if unknown or busy.</summary>
     public bool OpenCaseById(string id)
     {
-        if (Preview is { IsOpening: true }) return false; // don't pull the case out from under a spin
+        if (Preview is { IsOpening: true }) // don't pull the case out from under a spin
+        {
+            _log.LogWarning("Deep link to case {Id} ignored: a case is being opened", id);
+            return false;
+        }
 
         var model = _catalog.GetCases().FirstOrDefault(c => c.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (model is null) return false;
@@ -96,7 +103,8 @@ public sealed partial class StoreViewModel : ObservableObject
     private void OpenPreview(CaseCardViewModel card)
     {
         Preview?.Dispose();
-        Preview = new CasePreviewViewModel(card.Model, _wallet, _inventory, _drops, ClosePreview);
+        Preview = new CasePreviewViewModel(card.Model, _wallet, _inventory, _drops, _log, ClosePreview);
+        _log.LogDebug("Preview opened: {Case}", card.Model.Name);
     }
 
     [RelayCommand]

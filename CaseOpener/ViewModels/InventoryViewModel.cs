@@ -3,6 +3,7 @@ using CaseOpener.Models;
 using CaseOpener.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace CaseOpener.ViewModels;
 
@@ -13,10 +14,12 @@ public sealed partial class InventoryViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly IAppStateService _state;
     private readonly ISyncService _sync;
+    private readonly ILogger<InventoryViewModel> _log;
 
     public InventoryViewModel(IInventoryService inventory, IWalletService wallet, IDialogService dialogs,
-        IAppStateService state, ISyncService sync)
+        IAppStateService state, ISyncService sync, ILogger<InventoryViewModel> log)
     {
+        _log = log;
         _inventory = inventory;
         _wallet = wallet;
         _dialogs = dialogs;
@@ -127,7 +130,7 @@ public sealed partial class InventoryViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[CaseOpener] Could not load the inventory: {ex}");
+            _log.LogError(ex, "Could not load the inventory");
         }
 
         Refresh();
@@ -135,11 +138,11 @@ public sealed partial class InventoryViewModel : ObservableObject
 
     [RelayCommand]
     private void AddItem() =>
-        Editor = new ItemEditorViewModel(_inventory, _dialogs, existing: null, close: CloseEditor);
+        Editor = new ItemEditorViewModel(_inventory, _dialogs, _log, existing: null, close: CloseEditor);
 
     [RelayCommand]
     private void EditItem(InventoryItem item) =>
-        Editor = new ItemEditorViewModel(_inventory, _dialogs, item, CloseEditor);
+        Editor = new ItemEditorViewModel(_inventory, _dialogs, _log, item, CloseEditor);
 
     private void CloseEditor() => Editor = null;
 
@@ -153,11 +156,19 @@ public sealed partial class InventoryViewModel : ObservableObject
                 "Sell this item?",
                 $"{item.DisplayName}\n{item.Subtitle}\n\nSell for ◆ {item.Value:N0}?",
                 "Sell", "Keep");
-            if (!ok) return;
+            if (!ok)
+            {
+                _log.LogDebug("Sale of {Item} cancelled by the user", item.DisplayName);
+                return;
+            }
         }
 
         // RemoveAsync is false if the item is already gone (e.g. a double tap), so coins are paid once.
-        if (await _inventory.RemoveAsync(item.Id)) _wallet.Add(item.Value);
+        if (await _inventory.RemoveAsync(item.Id))
+        {
+            _wallet.Add(item.Value);
+            _log.LogInformation("Sold {Item} for {Value} coins", item.DisplayName, item.Value);
+        }
     }
 
     /// <summary>Sells everything the current filter/search shows, after confirming the total.</summary>
@@ -179,6 +190,7 @@ public sealed partial class InventoryViewModel : ObservableObject
             if (await _inventory.RemoveAsync(t.Id)) paid += t.Value;
 
         _wallet.Add(paid);
+        _log.LogInformation("Sold {Count} item(s) in bulk for {Total} coins", targets.Count, paid);
     }
 
     private void Refresh()

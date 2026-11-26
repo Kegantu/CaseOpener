@@ -20,6 +20,9 @@ public partial class App : Application
         _sync = sync;
         _log = log;
 
+        _log.LogInformation("Application starting: v{Version} on {Platform} {OsVersion}",
+            AppInfo.Current.VersionString, DeviceInfo.Current.Platform, DeviceInfo.Current.VersionString);
+
         // Apply the saved light/dark/system choice before any page is created.
         theme.Initialize();
     }

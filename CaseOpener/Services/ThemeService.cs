@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace CaseOpener.Services;
 
 public enum ThemeMode
@@ -26,6 +28,10 @@ public sealed class ThemeService : IThemeService
 {
     private const string PreferenceKey = "theme_mode";
 
+    private readonly ILogger<ThemeService> _log;
+
+    public ThemeService(ILogger<ThemeService> log) => _log = log;
+
     public ThemeMode Mode { get; private set; } = ThemeMode.Dark;
 
     public void Initialize()
@@ -33,11 +39,13 @@ public sealed class ThemeService : IThemeService
         var saved = Preferences.Get(PreferenceKey, nameof(ThemeMode.Dark));
         Mode = Enum.TryParse<ThemeMode>(saved, out var mode) ? mode : ThemeMode.Dark;
         Apply();
+        _log.LogInformation("Theme restored: {Mode}", Mode);
     }
 
     public void SetMode(ThemeMode mode)
     {
         Mode = mode;
+        _log.LogInformation("Theme changed to {Mode}", mode);
         Preferences.Set(PreferenceKey, mode.ToString());
         Apply();
     }

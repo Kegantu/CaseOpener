@@ -73,3 +73,22 @@ public sealed class StringToBoolConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>LogLevel → colour of the level badge on the Logs screen (readable on both themes).</summary>
+public sealed class LogLevelToColorConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is Microsoft.Extensions.Logging.LogLevel level
+            ? level switch
+            {
+                Microsoft.Extensions.Logging.LogLevel.Critical => Color.FromArgb("#B3261E"),
+                Microsoft.Extensions.Logging.LogLevel.Error => Color.FromArgb("#EB4B4B"),
+                Microsoft.Extensions.Logging.LogLevel.Warning => Color.FromArgb("#D98E04"),
+                Microsoft.Extensions.Logging.LogLevel.Information => Color.FromArgb("#2F81F7"),
+                _ => Color.FromArgb("#8B949E")
+            }
+            : Colors.Gray;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}

@@ -37,6 +37,7 @@ public sealed class InventoryRepository : IInventoryRepository
             .ToListAsync();
 
         foreach (var row in rows) await DecryptAsync(row);
+        _log.LogDebug("Read {Count} inventory row(s)", rows.Count);
         return rows;
     }
 
@@ -63,15 +64,20 @@ public sealed class InventoryRepository : IInventoryRepository
         // Encrypt the sensitive field right before it is written; the plaintext property is [Ignore]d.
         item.PrivateNoteEncrypted = await _crypto.EncryptAsync(item.PrivateNote);
 
-        return item.Id == 0
+        var isInsert = item.Id == 0;
+        var written = isInsert
             ? await conn.InsertAsync(item)     // also fills item.Id with the new row number
             : await conn.UpdateAsync(item);
+        _log.LogDebug("{Op} inventory row {Uid} (id {Id})", isInsert ? "Inserted" : "Updated", item.Uid, item.Id);
+        return written;
     }
 
     public async Task<int> DeleteAsync(InventoryItemEntity item)
     {
         var conn = await _db.GetConnectionAsync();
-        return await conn.DeleteAsync(item);
+        var deleted = await conn.DeleteAsync(item);
+        _log.LogDebug("Deleted inventory row {Uid} ({Rows} row(s))", item.Uid, deleted);
+        return deleted;
     }
 
     /// <summary>Decrypts the private note after reading. A note that can't be decrypted becomes empty, not a crash.</summary>

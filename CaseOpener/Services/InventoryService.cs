@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using CaseOpener.Data;
 using CaseOpener.Models;
+using Microsoft.Extensions.Logging;
 
 namespace CaseOpener.Services;
 
@@ -40,14 +41,16 @@ public sealed class InventoryService : IInventoryService
     private readonly ISyncQueueRepository _queue;
     private readonly ISyncService _sync;
     private readonly IPricingService _pricing;
+    private readonly ILogger<InventoryService> _log;
 
     // All changes go through this lock, so two quick taps can't both pay out the same item.
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _loaded;
 
     public InventoryService(IInventoryRepository repository, ISyncQueueRepository queue,
-        ISyncService sync, IPricingService pricing)
+        ISyncService sync, IPricingService pricing, ILogger<InventoryService> log)
     {
+        _log = log;
         _repository = repository;
         _queue = queue;
         _sync = sync;
@@ -92,10 +95,18 @@ public sealed class InventoryService : IInventoryService
             await LoadCoreAsync(force: false);
 
             var index = IndexOf(item.Id);
-            if (index < 0) return;
+            if (index < 0)
+            {
+                _log.LogWarning("Update skipped: item {Id} is not in the inventory", item.Id);
+                return;
+            }
 
             var entity = await _repository.GetByUidAsync(item.Id.ToString());
-            if (entity is null) return;
+            if (entity is null)
+            {
+                _log.LogWarning("Update skipped: item {Id} not found in the database", item.Id);
+                return;
+            }
 
             entity.Nickname = item.Nickname;
             entity.PrivateNote = item.PrivateNote;     // encrypted by the repository on save
@@ -104,6 +115,7 @@ public sealed class InventoryService : IInventoryService
 
             await EnqueueAsync(SyncOperation.Update, entity);
             Items[index] = item;
+            _log.LogInformation("Item updated: {Id}", item.Id);
         }
         finally
         {
@@ -119,7 +131,11 @@ public sealed class InventoryService : IInventoryService
             await LoadCoreAsync(force: false);
 
             var index = IndexOf(id);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                _log.LogDebug("Remove ignored: item {Id} already gone", id);
+                return false;
+            }
 
             var entity = await _repository.GetByUidAsync(id.ToString());
             if (entity is not null)
@@ -130,6 +146,7 @@ public sealed class InventoryService : IInventoryService
             }
 
             Items.RemoveAt(index);
+            _log.LogInformation("Item removed: {Id}", id);
             return true;
         }
         finally
@@ -154,6 +171,8 @@ public sealed class InventoryService : IInventoryService
 
             await EnqueueAsync(SyncOperation.Insert, entity);
             Items.Insert(0, item);
+            _log.LogInformation("Item added: {Item} ({Wear}, StatTrak={StatTrak}, value {Value}) from {Case}",
+                item.Item.FullName, item.Wear, item.StatTrak, item.Value, item.CaseName);
             return item;
         }
         finally
@@ -168,6 +187,7 @@ public sealed class InventoryService : IInventoryService
         if (_loaded && !force) return;
 
         var rows = await _repository.GetAllAsync();
+        _log.LogInformation("Inventory loaded from database: {Count} item(s)", rows.Count);
 
         Items.Clear();
         foreach (var row in rows) Items.Add(ToModel(row));

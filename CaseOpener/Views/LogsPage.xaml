@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CaseOpener.ViewModels"
+             xmlns:logging="clr-namespace:CaseOpener.Logging"
+             xmlns:conv="clr-namespace:CaseOpener.Converters"
+             x:Class="CaseOpener.Views.LogsPage"
+             x:DataType="vm:LogsViewModel"
+             Title="Logs"
+             BackgroundColor="{AppThemeBinding Light={StaticResource BgLight}, Dark={StaticResource BgDark}}"
+             Shell.NavBarIsVisible="False">
+
+    <ContentPage.Resources>
+        <conv:LogLevelToColorConverter x:Key="LevelColor" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" Padding="24,20,24,0">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Logs" Style="{StaticResource PageTitle}" />
+                <Label Text="{Binding Summary}" Style="{StaticResource Muted}" />
+                <Label Text="{Binding FolderText}" Style="{StaticResource Muted}" FontSize="11" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1" Text="⟳ Refresh" Command="{Binding LoadCommand}"
+                    Style="{StaticResource GhostButton}" HeightRequest="44" Padding="18,0" VerticalOptions="Start" />
+        </Grid>
+
+        <!-- Level filter -->
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Filters}" HeightRequest="42" SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:LogFilterViewModel">
+                    <Border Style="{StaticResource ChipBorder}">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource AccentBrushLight}, Dark={StaticResource AccentBrushDark}}" />
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:LogsViewModel}}, x:DataType=vm:LogsViewModel, Path=SelectFilterCommand}"
+                                CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Label Text="{Binding Label}" FontSize="13" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource AccentTextLight}, Dark={StaticResource AccentTextDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Entries, newest first. Tap one to see the full message and stack trace. -->
+        <Grid Grid.Row="2">
+            <CollectionView ItemsSource="{Binding Entries}" SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.Footer>
+                    <BoxView HeightRequest="24" Color="Transparent" />
+                </CollectionView.Footer>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="logging:LogEntry">
+                        <Border Style="{StaticResource TileBorder}" Padding="12,10">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:LogsViewModel}}, x:DataType=vm:LogsViewModel, Path=ShowDetailsCommand}"
+                                    CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border Grid.Column="0" Padding="8,3" StrokeThickness="0" VerticalOptions="Start"
+                                        StrokeShape="RoundRectangle 6"
+                                        BackgroundColor="{Binding Level, Converter={StaticResource LevelColor}}">
+                                    <!-- White on the coloured badge, in both themes -->
+                                    <Label Text="{Binding LevelText}" FontSize="11" FontAttributes="Bold" TextColor="White" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                    <Label Style="{StaticResource Muted}" FontSize="11">
+                                        <Label.Text>
+                                            <MultiBinding StringFormat="{}{0} · {1}">
+                                                <Binding Path="TimeText" />
+                                                <Binding Path="ShortSource" />
+                                            </MultiBinding>
+                                        </Label.Text>
+                                    </Label>
+                                    <Label Text="{Binding Message}" FontSize="13"
+                                           TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}"
+                                           MaxLines="3" LineBreakMode="TailTruncation" />
+                                    <Label Text="exception – tap for details" IsVisible="{Binding HasDetails}"
+                                           Style="{StaticResource Muted}" FontAttributes="Italic" FontSize="11" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Label Text="No log entries match this filter yet." IsVisible="{Binding IsEmpty}"
+                   Style="{StaticResource Muted}" FontSize="14" HorizontalOptions="Center" VerticalOptions="Center" />
+        </Grid>
+    </Grid>
+</ContentPage>

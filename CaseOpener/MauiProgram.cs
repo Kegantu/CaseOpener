@@ -1,8 +1,10 @@
 using CaseOpener.Data;
+using CaseOpener.Logging;
 using CaseOpener.Services;
 using CaseOpener.ViewModels;
 using CaseOpener.Views;
 using Microsoft.Extensions.Logging;
+using Serilog;
 
 namespace CaseOpener;
 
@@ -10,6 +12,10 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // Logging comes first, so everything that follows (and a crash during start-up) is recorded.
+        Log.Logger = LoggingSetup.CreateLogger();
+        GlobalExceptionHandler.Register();
+
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
@@ -18,6 +24,14 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
+
+        // Serilog becomes the provider behind ILogger<T>. The built-in filter defaults to Information,
+        // so open it fully and let Serilog's own MinimumLevel (Debug in debug, Information in release) decide.
+        builder.Logging.SetMinimumLevel(LogLevel.Trace);
+        builder.Logging.AddSerilog(Log.Logger, dispose: true);
+#if DEBUG
+        builder.Logging.AddDebug(); // Visual Studio / Rider "Output" window (the console sink is not shown there)
+#endif
 
         // Services
         builder.Services.AddSingleton<IWalletService, WalletService>();
@@ -28,6 +42,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDeepLinkService, DeepLinkService>();
         builder.Services.AddSingleton<IPricingService, PricingService>();
         builder.Services.AddSingleton<IDialogService, DialogService>();
+        builder.Services.AddSingleton<ILogFileReader, LogFileReader>();
 
         // Database, repositories, encryption and offline-first sync
         builder.Services.AddSingleton<IAppDatabase, AppDatabase>();
@@ -45,10 +60,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<InventoryPage>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<SettingsPage>();
+        builder.Services.AddSingleton<LogsViewModel>();
+        builder.Services.AddSingleton<LogsPage>();
 
-#if DEBUG
-        builder.Logging.AddDebug();
-#endif
         return builder.Build();
     }
 }
