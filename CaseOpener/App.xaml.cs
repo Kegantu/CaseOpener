@@ -8,16 +8,20 @@ public partial class App : Application
     private readonly IAppStateService _state;
     private readonly IDeepLinkService _deepLinks;
     private readonly ISyncService _sync;
+    private readonly ISessionService _session;
+    private readonly ISessionNavigator _navigator;
     private readonly ILogger<App> _log;
 
     public App(IAppStateService state, IThemeService theme, IDeepLinkService deepLinks,
-        ISyncService sync, ILogger<App> log)
+        ISyncService sync, ISessionService session, ISessionNavigator navigator, ILogger<App> log)
     {
         InitializeComponent();
 
         _state = state;
         _deepLinks = deepLinks;
         _sync = sync;
+        _session = session;
+        _navigator = navigator;
         _log = log;
 
         _log.LogInformation("Application starting: v{Version} on {Platform} {OsVersion}",
@@ -31,7 +35,7 @@ public partial class App : Application
     // inside it are created lazily by Shell through DI.
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var window = new Window(new AppShell(_state, _deepLinks)) { Title = "CS2 Case Opener" };
+        var window = new Window(new AppShell(_state, _deepLinks, _session, _navigator)) { Title = "CS2 Case Opener" };
 
         window.Created += (_, _) =>
         {

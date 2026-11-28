@@ -53,7 +53,7 @@
                 </Border>
                 <Button Grid.Column="1" Text="{Binding SortLabel}" Command="{Binding ToggleSortCommand}"
                         Style="{StaticResource GhostButton}" HeightRequest="44" Padding="18,0" />
-                <Button Grid.Column="2" Text="＋ Add item" Command="{Binding AddItemCommand}"
+                <Button Grid.Column="2" Text="＋ Add item" Command="{Binding AddItemCommand}" IsVisible="{Binding IsAdmin}"
                         Style="{StaticResource GhostButton}" HeightRequest="44" Padding="18,0" />
                 <Button Grid.Column="3" Text="{Binding SellAllText}" Command="{Binding SellAllShownCommand}"
                         IsVisible="{Binding HasItems}"

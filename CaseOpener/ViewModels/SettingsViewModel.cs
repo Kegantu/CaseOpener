@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CaseOpener.Models;
 using CaseOpener.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,12 +15,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IInventoryApi _api;
     private readonly IDialogService _dialogs;
     private readonly ILogger<SettingsViewModel> _log;
+    private readonly ISessionService _session;
+    private readonly IAuthService _auth;
+    private readonly IAccessGuard _guard;
+    private readonly IWalletService _wallet;
 
     public SettingsViewModel(IThemeService theme, IDeepLinkService links, ISyncService sync, IInventoryApi api,
-        IDialogService dialogs, ILogger<SettingsViewModel> log)
+        IDialogService dialogs, ISessionService session, IAuthService auth, IAccessGuard guard,
+        IWalletService wallet, ILogger<SettingsViewModel> log)
     {
         _dialogs = dialogs;
         _log = log;
+        _session = session;
+        _auth = auth;
+        _guard = guard;
+        _wallet = wallet;
+
+        // Role-dependent sections follow the session (sign-in / sign-out can happen on any thread).
+        _session.PropertyChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            OnPropertyChanged(nameof(UserText));
+            OnPropertyChanged(nameof(IsAdmin));
+        });
         _theme = theme;
         _links = links;
         _sync = sync;
@@ -47,6 +64,34 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     public ObservableCollection<ThemeOptionViewModel> ThemeOptions { get; }
+
+    // ---- Account and roles ----
+
+    /// <summary>"Player One · Player"</summary>
+    public string UserText => _session.UserText;
+
+    /// <summary>Bound to IsVisible of the administrator-only sections (the first line of defence).</summary>
+    public bool IsAdmin => _session.IsInRole(UserRole.Administrator);
+
+    [RelayCommand]
+    private async Task SignOutAsync()
+    {
+        var ok = await _dialogs.ConfirmAsync("Sign out?", $"You are signed in as {_session.UserText}.", "Sign out", "Cancel");
+        if (ok) await _auth.LogoutAsync(); // the navigator shows the login screen
+    }
+
+    private const int GrantAmount = 10_000;
+
+    /// <summary>Administrator tool: adds coins to the wallet. The role is checked here as well as hiding the button.</summary>
+    [RelayCommand]
+    private async Task GrantCoinsAsync()
+    {
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Grant coins")) return;
+
+        _wallet.Add(GrantAmount);
+        _log.LogInformation("{User} granted {Amount} coins", _session.CurrentUser?.Login, GrantAmount);
+        await _dialogs.AlertAsync("Coins granted", $"◆ {GrantAmount:N0} added. Balance: ◆ {_wallet.Balance:N0}.");
+    }
 
     [RelayCommand]
     private void SelectTheme(ThemeOptionViewModel option)
@@ -119,6 +164,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task WriteTestLogsAsync()
     {
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Write test log entries")) return;
+
         _log.LogDebug("Test entry: Debug");
         _log.LogInformation("Test entry: Information");
         _log.LogWarning("Test entry: Warning");
@@ -130,6 +177,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task FailBackgroundTaskAsync()
     {
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Fail a background task")) return;
+
         _ = Task.Run(() => throw new InvalidOperationException("Test: unobserved background task failure"));
 
         // An unobserved Task is only reported when it is garbage-collected, so force that here for the demo.
@@ -144,6 +193,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task CrashAppAsync()
     {
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Crash the app")) return;
+
         var ok = await _dialogs.ConfirmAsync(
             "Crash the app?",
             "This throws an unhandled exception on purpose. The app will close; reopen it and look at the Logs tab for the Fatal entry.",

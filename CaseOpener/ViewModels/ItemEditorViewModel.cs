@@ -19,11 +19,15 @@ public sealed partial class ItemEditorViewModel : ObservableObject
     private readonly InventoryItem? _existing;
     private readonly Action _close;
     private readonly ILogger _log;
+    private readonly IAccessGuard _guard;
+    private readonly ISessionService _session;
 
-    public ItemEditorViewModel(IInventoryService inventory, IDialogService dialogs, ILogger log,
-        InventoryItem? existing, Action close)
+    public ItemEditorViewModel(IInventoryService inventory, IDialogService dialogs, IAccessGuard guard,
+        ISessionService session, ILogger log, InventoryItem? existing, Action close)
     {
         _log = log;
+        _guard = guard;
+        _session = session;
         _inventory = inventory;
         _dialogs = dialogs;
         _existing = existing;
@@ -47,6 +51,9 @@ public sealed partial class ItemEditorViewModel : ObservableObject
 
     public bool IsNew => _existing is null;
     public bool IsEditing => _existing is not null;
+
+    /// <summary>Deleting without payout is for administrators (players sell instead).</summary>
+    public bool CanDelete => IsEditing && _session.IsInRole(UserRole.Administrator);
     public string Title => IsNew ? "Add item" : "Edit item";
     public string SaveText => IsNew ? "Add to inventory" : "Save changes";
 
@@ -76,6 +83,8 @@ public sealed partial class ItemEditorViewModel : ObservableObject
         {
             if (_existing is null)
             {
+                if (!await _guard.RequireAsync(UserRole.Administrator, "Add item")) return;
+
                 if (string.IsNullOrWhiteSpace(Weapon) || string.IsNullOrWhiteSpace(Finish))
                 {
                     Error = "Weapon and finish are required.";
@@ -113,6 +122,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject
     private async Task DeleteAsync()
     {
         if (_existing is null) return;
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Delete item")) return;
 
         var ok = await _dialogs.ConfirmAsync(
             "Delete this item?",

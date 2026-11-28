@@ -108,7 +108,7 @@
                     <Button Text="{Binding SaveText}" Command="{Binding SaveCommand}"
                             Style="{StaticResource PrimaryButton}" />
 
-                    <Button Text="Delete item" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}"
+                    <Button Text="Delete item" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"
                             Style="{StaticResource GhostButton}"
                             TextColor="{AppThemeBinding Light={StaticResource DangerLight}, Dark={StaticResource DangerDark}}" />
                 </VerticalStackLayout>

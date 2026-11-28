@@ -2,6 +2,8 @@
 <Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
        xmlns:views="clr-namespace:CaseOpener.Views"
+       xmlns:vm="clr-namespace:CaseOpener.ViewModels"
+       x:DataType="vm:AppShellViewModel"
        x:Class="CaseOpener.AppShell"
        FlyoutBehavior="Disabled"
        BackgroundColor="{AppThemeBinding Light={StaticResource BgLight}, Dark={StaticResource BgDark}}"
@@ -18,7 +20,7 @@
                       ContentTemplate="{DataTemplate views:InventoryPage}" />
         <ShellContent Title="Settings" Route="settings"
                       ContentTemplate="{DataTemplate views:SettingsPage}" />
-        <ShellContent Title="Logs" Route="logs"
+        <ShellContent Title="Logs" Route="logs" IsVisible="{Binding IsLogsTabVisible}"
                       ContentTemplate="{DataTemplate views:LogsPage}" />
     </TabBar>
 </Shell>

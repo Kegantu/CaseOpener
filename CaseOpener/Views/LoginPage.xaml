@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CaseOpener.ViewModels"
+             x:Class="CaseOpener.Views.LoginPage"
+             x:DataType="vm:LoginViewModel"
+             Title="Sign in"
+             BackgroundColor="{AppThemeBinding Light={StaticResource BgLight}, Dark={StaticResource BgDark}}"
+             Shell.NavBarIsVisible="False"
+             Shell.TabBarIsVisible="False">
+
+    <ScrollView>
+        <Grid Padding="24" VerticalOptions="Center">
+            <Border Style="{StaticResource TileBorder}" Padding="28" WidthRequest="400"
+                    HorizontalOptions="Center" MaximumWidthRequest="400">
+                <VerticalStackLayout Spacing="16">
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="CS2 Case Opener" Style="{StaticResource PageTitle}" />
+                        <Label Text="Sign in to continue" Style="{StaticResource Muted}" FontSize="14" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Login" Style="{StaticResource Muted}" />
+                        <Border Style="{StaticResource FieldBorder}">
+                            <Entry Text="{Binding Login}" Placeholder="player or admin"
+                                   Keyboard="Plain" ReturnType="Next" Style="{StaticResource FieldEntry}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Password" Style="{StaticResource Muted}" />
+                        <Border Style="{StaticResource FieldBorder}">
+                            <Entry Text="{Binding Password}" Placeholder="Password" IsPassword="True"
+                                   ReturnType="Go" ReturnCommand="{Binding SignInCommand}"
+                                   Style="{StaticResource FieldEntry}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Label Text="{Binding Error}" IsVisible="{Binding HasError}" FontSize="12"
+                           TextColor="{AppThemeBinding Light={StaticResource DangerLight}, Dark={StaticResource DangerDark}}" />
+
+                    <Button Text="{Binding ButtonText}" Command="{Binding SignInCommand}"
+                            Style="{StaticResource PrimaryButton}" />
+
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+                                       HeightRequest="24"
+                                       Color="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" />
+
+                    <!-- Demo accounts (the server is a stub) -->
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="DEMO ACCOUNTS" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                        <Label Style="{StaticResource Muted}"
+                               Text="player / player123 – Player&#10;admin / admin123 – Administrator" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Text="Fill as player" Command="{Binding FillDemoCommand}" CommandParameter="player"
+                                    Style="{StaticResource GhostButton}" HeightRequest="40" FontSize="13" />
+                            <Button Grid.Column="1" Text="Fill as admin" Command="{Binding FillDemoCommand}" CommandParameter="admin"
+                                    Style="{StaticResource GhostButton}" HeightRequest="40" FontSize="13" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>

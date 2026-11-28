@@ -22,14 +22,16 @@ public sealed class DeepLinkService : IDeepLinkService
     public const string Scheme = "caseopener";
 
     private readonly IServiceProvider _services;
+    private readonly ISessionService _session;
     private readonly ILogger<DeepLinkService> _log;
 
     private Uri? _pending;
     private bool _uiReady;
 
-    public DeepLinkService(IServiceProvider services, ILogger<DeepLinkService> log)
+    public DeepLinkService(IServiceProvider services, ISessionService session, ILogger<DeepLinkService> log)
     {
         _services = services;
+        _session = session;
         _log = log;
     }
 
@@ -39,7 +41,7 @@ public sealed class DeepLinkService : IDeepLinkService
     public async Task OnUiReadyAsync()
     {
         _uiReady = true;
-        if (_pending is { } uri)
+        if (_session.IsAuthenticated && _pending is { } uri)
         {
             _pending = null;
             _log.LogInformation("Processing deep link that arrived at startup: {Uri}", uri);
@@ -55,9 +57,9 @@ public sealed class DeepLinkService : IDeepLinkService
             return false;
         }
 
-        if (!_uiReady || Shell.Current is not { } shell)
+        if (!_uiReady || !_session.IsAuthenticated || Shell.Current is not { } shell)
         {
-            _log.LogInformation("UI not ready, deep link queued: {Uri}", uri);
+            _log.LogInformation("UI not ready or nobody signed in, deep link queued: {Uri}", uri);
             _pending = uri;
             return true;
         }

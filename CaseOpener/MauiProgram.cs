@@ -44,6 +44,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDialogService, DialogService>();
         builder.Services.AddSingleton<ILogFileReader, LogFileReader>();
 
+        // Authentication, session and access control
+        builder.Services.AddSingleton<ISessionService, SessionService>();
+        builder.Services.AddSingleton<IAuthApi, LocalAuthApi>();
+        builder.Services.AddSingleton<IAuthService, AuthService>();
+        builder.Services.AddSingleton<IAccessGuard, AccessGuard>();
+        builder.Services.AddSingleton<ISessionNavigator, SessionNavigator>();
+
         // Database, repositories, encryption and offline-first sync
         builder.Services.AddSingleton<IAppDatabase, AppDatabase>();
         builder.Services.AddSingleton<IEncryptionService, EncryptionService>();
@@ -62,6 +69,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<SettingsPage>();
         builder.Services.AddSingleton<LogsViewModel>();
         builder.Services.AddSingleton<LogsPage>();
+        builder.Services.AddTransient<LoginViewModel>();
+        builder.Services.AddTransient<LoginPage>();
+        
 
         return builder.Build();
     }

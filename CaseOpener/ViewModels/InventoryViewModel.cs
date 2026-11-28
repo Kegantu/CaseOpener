@@ -15,11 +15,18 @@ public sealed partial class InventoryViewModel : ObservableObject
     private readonly IAppStateService _state;
     private readonly ISyncService _sync;
     private readonly ILogger<InventoryViewModel> _log;
+    private readonly ISessionService _session;
+    private readonly IAccessGuard _guard;
 
     public InventoryViewModel(IInventoryService inventory, IWalletService wallet, IDialogService dialogs,
-        IAppStateService state, ISyncService sync, ILogger<InventoryViewModel> log)
+        IAppStateService state, ISyncService sync, ISessionService session, IAccessGuard guard,
+        ILogger<InventoryViewModel> log)
     {
         _log = log;
+        _session = session;
+        _guard = guard;
+        _session.PropertyChanged += (_, _) =>
+            MainThread.BeginInvokeOnMainThread(() => OnPropertyChanged(nameof(IsAdmin)));
         _inventory = inventory;
         _wallet = wallet;
         _dialogs = dialogs;
@@ -57,6 +64,9 @@ public sealed partial class InventoryViewModel : ObservableObject
 
         Refresh();
     }
+
+    /// <summary>Bound to IsVisible of the admin-only controls (first line of defence).</summary>
+    public bool IsAdmin => _session.IsInRole(UserRole.Administrator);
 
     public string SyncStatusText => _sync.StatusText;
     public bool IsOffline => _sync.IsOffline;
@@ -136,13 +146,17 @@ public sealed partial class InventoryViewModel : ObservableObject
         Refresh();
     }
 
+    // Spawning items from nothing is an administrator tool. The role is checked here too, because a hidden button is no protection.
     [RelayCommand]
-    private void AddItem() =>
-        Editor = new ItemEditorViewModel(_inventory, _dialogs, _log, existing: null, close: CloseEditor);
+    private async Task AddItemAsync()
+    {
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Add item")) return;
+        Editor = new ItemEditorViewModel(_inventory, _dialogs, _guard, _session, _log, existing: null, close: CloseEditor);
+    }
 
     [RelayCommand]
     private void EditItem(InventoryItem item) =>
-        Editor = new ItemEditorViewModel(_inventory, _dialogs, _log, item, CloseEditor);
+        Editor = new ItemEditorViewModel(_inventory, _dialogs, _guard, _session, _log, item, CloseEditor);
 
     private void CloseEditor() => Editor = null;
 

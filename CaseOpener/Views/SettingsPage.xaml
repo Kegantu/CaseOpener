@@ -13,6 +13,30 @@
 
             <Label Text="Settings" Style="{StaticResource PageTitle}" />
 
+            <!-- Account -->
+            <VerticalStackLayout Spacing="12">
+                <Label Text="ACCOUNT" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                <Border Style="{StaticResource TileBorder}" Padding="18,14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Text="Signed in as" Style="{StaticResource Muted}" />
+                            <Label Text="{Binding UserText}" Style="{StaticResource CardTitle}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Sign out" Command="{Binding SignOutCommand}"
+                                Style="{StaticResource GhostButton}" HeightRequest="40" Padding="18,0" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Administrator only: hidden by binding for the Player role, and re-checked inside every command -->
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsAdmin}">
+                <Label Text="ADMINISTRATION" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                <Label Style="{StaticResource Muted}"
+                       Text="Visible to the Administrator role only. Admins can also add and delete items by hand in the Inventory and see the Logs tab." />
+                <Button Text="Grant ◆ 10,000 coins" Command="{Binding GrantCoinsCommand}"
+                        Style="{StaticResource PrimaryButton}" HeightRequest="44" />
+            </VerticalStackLayout>
+
             <!-- Appearance -->
             <VerticalStackLayout Spacing="12">
                 <Label Text="APPEARANCE" Style="{StaticResource Muted}" FontAttributes="Bold" />
@@ -89,8 +113,8 @@
                 <Label Text="{Binding DeepLinkStatus}" Style="{StaticResource Muted}" />
             </VerticalStackLayout>
 
-            <!-- Diagnostics -->
-            <VerticalStackLayout Spacing="12">
+            <!-- Diagnostics (administrator only) -->
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsAdmin}">
                 <Label Text="DIAGNOSTICS" Style="{StaticResource Muted}" FontAttributes="Bold" />
                 <Label Style="{StaticResource Muted}"
                        Text="Create log entries on purpose to try the logging. Results appear on the Logs tab." />
