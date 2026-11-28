@@ -19,11 +19,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IAuthService _auth;
     private readonly IAccessGuard _guard;
     private readonly IWalletService _wallet;
+    private readonly ICertificateCheckService _certCheck;
 
     public SettingsViewModel(IThemeService theme, IDeepLinkService links, ISyncService sync, IInventoryApi api,
         IDialogService dialogs, ISessionService session, IAuthService auth, IAccessGuard guard,
-        IWalletService wallet, ILogger<SettingsViewModel> log)
+        IWalletService wallet, ICertificateCheckService certCheck, ILogger<SettingsViewModel> log)
     {
+        _certCheck = certCheck;
         _dialogs = dialogs;
         _log = log;
         _session = session;
@@ -230,4 +232,31 @@ public sealed partial class SettingsViewModel : ObservableObject
         _log.LogWarning("Crash test requested by the user");
         new Thread(() => throw new InvalidOperationException("Test: deliberate unhandled exception")).Start();
     }
+
+    // ---- Certificate pinning check (administrator) ----
+
+    [ObservableProperty]
+    private string certUrl = "https://www.example.com";
+
+    [ObservableProperty]
+    private string certStatus = string.Empty;
+
+    /// <summary>
+    /// Connects with the pinned HTTP client. Shows whether the certificate was accepted and which public-key pins the
+    /// server presented (copy one into <c>ServerSettings.Pins</c> to pin that server).
+    /// </summary>
+    [RelayCommand]
+    private async Task CheckCertificateAsync()
+    {
+        if (!await _guard.RequireAsync(UserRole.Administrator, "Check server certificate")) return;
+
+        CertStatus = "Checking…";
+        var result = await _certCheck.CheckAsync(CertUrl);
+
+        var pins = result.PresentedPins.Count == 0
+            ? string.Empty
+            : "\nServer pins:\n" + string.Join("\n", result.PresentedPins);
+        CertStatus = (result.Passed ? "ACCEPTED: " : "REJECTED: ") + result.Reason + pins;
+    }
 }
+

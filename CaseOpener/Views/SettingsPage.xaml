@@ -136,6 +136,17 @@
                         Style="{StaticResource GhostButton}" HeightRequest="44" />
                 <Button Text="Crash the app (unhandled exception)" Command="{Binding CrashAppCommand}"
                         Style="{StaticResource GhostButton}" HeightRequest="44" />
+
+                <Label Text="SERVER CERTIFICATE (PINNING)" Style="{StaticResource Muted}" FontAttributes="Bold" Margin="0,12,0,0" />
+                <Label Style="{StaticResource Muted}"
+                       Text="Connects with the same pinned HTTP client the login uses. The request only succeeds if the server's certificate is trusted by the system AND its public key is listed in ServerSettings.Pins." />
+                <Border Style="{StaticResource FieldBorder}">
+                    <Entry Text="{Binding CertUrl}" Placeholder="https://api.example.com" Keyboard="Url"
+                           Style="{StaticResource FieldEntry}" />
+                </Border>
+                <Button Text="Check server certificate" Command="{Binding CheckCertificateCommand}"
+                        Style="{StaticResource GhostButton}" HeightRequest="44" />
+                <Label Text="{Binding CertStatus}" Style="{StaticResource Muted}" />
             </VerticalStackLayout>
 
         </VerticalStackLayout>

@@ -48,7 +48,10 @@ public static class MauiProgram
         // Authentication, session and access control
         builder.Services.AddSingleton<ISessionService, SessionService>();
         builder.Services.AddSingleton<IBiometricService, BiometricService>();
-        builder.Services.AddSingleton<IAuthApi, LocalAuthApi>();          // swap for an HttpClient-based API
+        // A real server (with certificate pinning) when ServerSettings.AuthBaseUrl is set, otherwise the offline stub.
+        if (ServerSettings.IsConfigured) builder.Services.AddSingleton<IAuthApi, HttpAuthApi>();
+        else builder.Services.AddSingleton<IAuthApi, LocalAuthApi>();
+        builder.Services.AddSingleton<ICertificateCheckService, CertificateCheckService>();
         builder.Services.AddSingleton<IAuthService, AuthService>();
         builder.Services.AddSingleton<IAccessGuard, AccessGuard>();
         builder.Services.AddSingleton<ISessionNavigator, SessionNavigator>();

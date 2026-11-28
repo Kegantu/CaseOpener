@@ -63,6 +63,12 @@ public sealed class AuthService : IAuthService
         {
             token = await _api.AuthenticateAsync(login, password);
         }
+        catch (CertificatePinningException ex)
+        {
+            // Possible man-in-the-middle: the password was NOT sent. Do not retry silently.
+            _log.LogError(ex, "Login blocked: the server certificate failed pinning (login {Login})", login);
+            return new LoginResult(false, "The secure connection to the server could not be verified. Do not use this network.");
+        }
         catch (Exception ex)
         {
             _log.LogError(ex, "Login request failed for {Login}", login);
