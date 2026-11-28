@@ -11,6 +11,42 @@ public sealed partial class LoginViewModel : ObservableObject
     public LoginViewModel(IAuthService auth) => _auth = auth;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BiometricText))]
+    private bool canUseBiometrics;
+
+    public string BiometricText => "Sign in with fingerprint / face";
+
+    private bool _prompted;
+
+    /// <summary>Run when the screen appears: offers biometrics and asks for them straight away the first time.</summary>
+    [RelayCommand]
+    private async Task InitializeAsync()
+    {
+        CanUseBiometrics = await _auth.CanSignInWithBiometricsAsync();
+        if (CanUseBiometrics && !_prompted)
+        {
+            _prompted = true;
+            await SignInWithBiometricsAsync();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSignIn))]
+    private async Task SignInWithBiometricsAsync()
+    {
+        Error = string.Empty;
+        IsBusy = true;
+        try
+        {
+            var result = await _auth.LoginWithBiometricsAsync();
+            if (!result.Success) Error = result.Error ?? "Biometric sign-in failed.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [ObservableProperty]
     private string login = string.Empty;
 
     [ObservableProperty]
@@ -22,7 +58,7 @@ public sealed partial class LoginViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ButtonText))]
-    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(SignInWithBiometricsCommand))]
     private bool isBusy;
 
     public bool HasError => !string.IsNullOrEmpty(Error);

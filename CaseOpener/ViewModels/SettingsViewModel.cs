@@ -73,10 +73,36 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Bound to IsVisible of the administrator-only sections (the first line of defence).</summary>
     public bool IsAdmin => _session.IsInRole(UserRole.Administrator);
 
+    // ---- Biometric sign-in ----
+
+    /// <summary>The switch on the Settings screen. Turning it on asks for a fingerprint / face first.</summary>
+    public bool BiometricEnabled
+    {
+        get => _auth.IsBiometricEnabled;
+        set
+        {
+            if (_auth.IsBiometricEnabled == value) return;
+            _ = ChangeBiometricAsync(value);
+        }
+    }
+
+    private async Task ChangeBiometricAsync(bool enable)
+    {
+        var result = await _auth.SetBiometricEnabledAsync(enable);
+        if (!result.Success)
+            await _dialogs.AlertAsync("Biometric sign-in", result.Error ?? "Could not change this setting.");
+
+        // Re-read the real state: puts the switch back if the check failed.
+        MainThread.BeginInvokeOnMainThread(() => OnPropertyChanged(nameof(BiometricEnabled)));
+    }
+
     [RelayCommand]
     private async Task SignOutAsync()
     {
-        var ok = await _dialogs.ConfirmAsync("Sign out?", $"You are signed in as {_session.UserText}.", "Sign out", "Cancel");
+        var note = _auth.IsBiometricEnabled
+            ? "\n\nBiometric sign-in is on, so you can sign back in with your fingerprint / face."
+            : string.Empty;
+        var ok = await _dialogs.ConfirmAsync("Sign out?", $"You are signed in as {_session.UserText}.{note}", "Sign out", "Cancel");
         if (ok) await _auth.LogoutAsync(); // the navigator shows the login screen
     }
 

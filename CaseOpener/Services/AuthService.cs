@@ -15,22 +15,41 @@ public interface IAuthService
     Task LogoutAsync();
 
     Task<string?> GetTokenAsync();
+
+    // ---- Biometric sign-in (an alternative to the password for a user whose token is already stored) ----
+
+    /// <summary>The user switched "sign in with biometrics" on (saved in Preferences).</summary>
+    bool IsBiometricEnabled { get; }
+
+    /// <summary>Turns it on (after the user proves who they are with the system prompt) or off. Returns the resulting state.</summary>
+    Task<LoginResult> SetBiometricEnabledAsync(bool enabled);
+
+    /// <summary>True when biometrics are enabled, the device supports them and a valid token is stored.</summary>
+    Task<bool> CanSignInWithBiometricsAsync();
+
+    /// <summary>Asks for the fingerprint / face and, if recognised, signs in with the stored token.</summary>
+    Task<LoginResult> LoginWithBiometricsAsync();
 }
 
 public sealed class AuthService : IAuthService
 {
     private const string TokenKey = "auth_token";
+    private const string BiometricKey = "auth_biometric_enabled";
 
     private readonly IAuthApi _api;
     private readonly ISessionService _session;
+    private readonly IBiometricService _biometrics;
     private readonly ILogger<AuthService> _log;
 
-    public AuthService(IAuthApi api, ISessionService session, ILogger<AuthService> log)
+    public AuthService(IAuthApi api, ISessionService session, IBiometricService biometrics, ILogger<AuthService> log)
     {
         _api = api;
         _session = session;
+        _biometrics = biometrics;
         _log = log;
     }
+
+    public bool IsBiometricEnabled => Preferences.Get(BiometricKey, false);
 
     public async Task<LoginResult> LoginAsync(string login, string password)
     {
@@ -63,6 +82,11 @@ public sealed class AuthService : IAuthService
             return new LoginResult(false, "The server returned an invalid response.");
         }
 
+        // A different person signing in with a password must not inherit the previous user's biometric shortcut.
+        var previous = JwtReader.TryRead(await GetTokenAsync());
+        if (previous is not null && !previous.Login.Equals(user.Login, StringComparison.OrdinalIgnoreCase))
+            Preferences.Remove(BiometricKey);
+
         await SaveTokenAsync(token.AccessToken);
         _session.SignIn(user);
 
@@ -92,6 +116,13 @@ public sealed class AuthService : IAuthService
             return false;
         }
 
+        if (IsBiometricEnabled)
+        {
+            // The token is there, but it may only be used after the user passes the biometric check on the login screen.
+            _log.LogInformation("Stored token found for {Login}; waiting for biometric confirmation", user.Login);
+            return false;
+        }
+
         _session.SignIn(user);
         _log.LogInformation("Session restored for {Login} ({Role})", user.Login, user.Role);
         return true;
@@ -100,10 +131,67 @@ public sealed class AuthService : IAuthService
     public Task LogoutAsync()
     {
         var who = _session.CurrentUser?.Login;
-        RemoveToken();
+
+        // With biometrics on, signing out only locks the app: the token stays in SecureStorage so the next
+        // sign-in can be done with a fingerprint / face. Without it the token is deleted.
+        if (!IsBiometricEnabled) RemoveToken();
+
         _session.SignOut();
-        _log.LogInformation("User {Login} signed out", who);
+        _log.LogInformation("User {Login} signed out (token kept for biometrics: {Kept})", who, IsBiometricEnabled);
         return Task.CompletedTask;
+    }
+
+    public async Task<LoginResult> SetBiometricEnabledAsync(bool enabled)
+    {
+        if (!enabled)
+        {
+            Preferences.Remove(BiometricKey);
+            _log.LogInformation("Biometric sign-in turned off");
+
+            // If nobody is signed in, the kept token is no longer needed.
+            if (!_session.IsAuthenticated) RemoveToken();
+            return new LoginResult(true);
+        }
+
+        if (!_session.IsAuthenticated || JwtReader.TryRead(await GetTokenAsync()) is null)
+            return new LoginResult(false, "Sign in with your password first.");
+
+        if (!await _biometrics.IsAvailableAsync())
+            return new LoginResult(false, "No fingerprint / face / Windows Hello is set up on this device.");
+
+        if (!await _biometrics.AuthenticateAsync("Turn on biometric sign-in", "Confirm it is you"))
+            return new LoginResult(false, "Biometric check was cancelled or failed.");
+
+        Preferences.Set(BiometricKey, true);
+        _log.LogInformation("Biometric sign-in turned on for {Login}", _session.CurrentUser?.Login);
+        return new LoginResult(true);
+    }
+
+    public async Task<bool> CanSignInWithBiometricsAsync()
+    {
+        if (!IsBiometricEnabled) return false;
+
+        var user = JwtReader.TryRead(await GetTokenAsync());
+        if (user is null || user.IsExpired) return false;
+
+        return await _biometrics.IsAvailableAsync();
+    }
+
+    public async Task<LoginResult> LoginWithBiometricsAsync()
+    {
+        var user = JwtReader.TryRead(await GetTokenAsync());
+        if (!IsBiometricEnabled || user is null || user.IsExpired)
+            return new LoginResult(false, "Biometric sign-in is not available. Use your password.");
+
+        if (!await _biometrics.AuthenticateAsync("Sign in", $"Confirm it is you, {user.DisplayName}"))
+        {
+            _log.LogWarning("Biometric sign-in failed or cancelled for {Login}", user.Login);
+            return new LoginResult(false, "Biometric check failed. Use your password.");
+        }
+
+        _session.SignIn(user);
+        _log.LogInformation("User {Login} signed in with biometrics ({Role})", user.Login, user.Role);
+        return new LoginResult(true);
     }
 
     public async Task<string?> GetTokenAsync()

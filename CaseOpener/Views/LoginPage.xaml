@@ -43,6 +43,10 @@
                     <Button Text="{Binding ButtonText}" Command="{Binding SignInCommand}"
                             Style="{StaticResource PrimaryButton}" />
 
+                    <Button Text="{Binding BiometricText}" Command="{Binding SignInWithBiometricsCommand}"
+                            IsVisible="{Binding CanUseBiometrics}"
+                            Style="{StaticResource GhostButton}" />
+
                     <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
                                        HeightRequest="24"
                                        Color="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" />

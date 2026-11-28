@@ -26,6 +26,17 @@
                                 Style="{StaticResource GhostButton}" HeightRequest="40" Padding="18,0" />
                     </Grid>
                 </Border>
+
+                <Border Style="{StaticResource TileBorder}" Padding="18,14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Sign in with biometrics" Style="{StaticResource CardTitle}" />
+                            <Label Text="Use your fingerprint / face / Windows Hello instead of the password. The token stays in SecureStorage; biometrics only unlock it."
+                                   Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding BiometricEnabled}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
             </VerticalStackLayout>
 
             <!-- Administrator only: hidden by binding for the Player role, and re-checked inside every command -->

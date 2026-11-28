@@ -1,5 +1,6 @@
 using CaseOpener.Data;
 using CaseOpener.Logging;
+using CaseOpener.Security;
 using CaseOpener.Services;
 using CaseOpener.ViewModels;
 using CaseOpener.Views;
@@ -46,7 +47,8 @@ public static class MauiProgram
 
         // Authentication, session and access control
         builder.Services.AddSingleton<ISessionService, SessionService>();
-        builder.Services.AddSingleton<IAuthApi, LocalAuthApi>();
+        builder.Services.AddSingleton<IBiometricService, BiometricService>();
+        builder.Services.AddSingleton<IAuthApi, LocalAuthApi>();          // swap for an HttpClient-based API
         builder.Services.AddSingleton<IAuthService, AuthService>();
         builder.Services.AddSingleton<IAccessGuard, AccessGuard>();
         builder.Services.AddSingleton<ISessionNavigator, SessionNavigator>();
@@ -71,7 +73,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<LogsPage>();
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<LoginPage>();
-        
 
         return builder.Build();
     }
