@@ -7,6 +7,13 @@ using CaseOpener.Services;
 // Needed by the system biometric prompt.
 [assembly: UsesPermission("android.permission.USE_BIOMETRIC")]
 
+// Profile picture (camera) and country detection (location). The camera is optional, so the app
+// stays installable on devices without one.
+[assembly: UsesPermission(Android.Manifest.Permission.Camera)]
+[assembly: UsesPermission(Android.Manifest.Permission.AccessFineLocation)]
+[assembly: UsesPermission(Android.Manifest.Permission.AccessCoarseLocation)]
+[assembly: UsesFeature("android.hardware.camera", Required = false)]
+
 namespace CaseOpener;
 
 // DataScheme makes Android route caseopener:// links to this app.

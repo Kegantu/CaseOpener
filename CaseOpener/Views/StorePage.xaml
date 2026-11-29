@@ -26,13 +26,29 @@
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Case Store" Style="{StaticResource PageTitle}" />
                     <Label Text="{Binding CountText}" Style="{StaticResource Muted}" />
+                    <!-- prices depend on the user's country (Settings → Region) -->
+                    <Label Text="{Binding PriceRegionText}" Style="{StaticResource Muted}" FontAttributes="Bold" />
                 </VerticalStackLayout>
 
-                <Border Grid.Column="1" Style="{StaticResource ChipBorder}" VerticalOptions="Start"
-                        Stroke="{AppThemeBinding Light={StaticResource AccentBrushLight}, Dark={StaticResource AccentBrushDark}}">
-                    <Label Text="{Binding BalanceText}" TextColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
-                           FontAttributes="Bold" FontSize="16" />
-                </Border>
+                <HorizontalStackLayout Grid.Column="1" Spacing="10" VerticalOptions="Start">
+                    <Border Style="{StaticResource ChipBorder}"
+                            Stroke="{AppThemeBinding Light={StaticResource AccentBrushLight}, Dark={StaticResource AccentBrushDark}}">
+                        <Label Text="{Binding BalanceText}" TextColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+                               FontAttributes="Bold" FontSize="16" />
+                    </Border>
+
+                    <!-- the user's avatar (initials until a photo is set) -->
+                    <Border WidthRequest="40" HeightRequest="40" Padding="0" StrokeShape="Ellipse" StrokeThickness="2"
+                            Stroke="{AppThemeBinding Light={StaticResource AccentBrushLight}, Dark={StaticResource AccentBrushDark}}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceHoverLight}, Dark={StaticResource SurfaceHoverDark}}">
+                        <Grid>
+                            <Label Text="{Binding Initials}" IsVisible="{Binding HasNoAvatar}" FontAttributes="Bold" FontSize="14"
+                                   HorizontalOptions="Center" VerticalOptions="Center"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
+                            <Image Source="{Binding AvatarPath}" IsVisible="{Binding HasAvatar}" Aspect="AspectFill" />
+                        </Grid>
+                    </Border>
+                </HorizontalStackLayout>
             </Grid>
 
             <!-- Search + filter chips -->

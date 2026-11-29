@@ -15,11 +15,26 @@ public sealed partial class StoreViewModel : ObservableObject
     private readonly IDropService _drops;
     private readonly IAppStateService _state;
     private readonly ILogger<StoreViewModel> _log;
+    private readonly ICountryService _country;
+    private readonly IProfileService _profile;
 
     public StoreViewModel(ICaseCatalog catalog, IWalletService wallet, IInventoryService inventory,
-        IDropService drops, IAppStateService state, ILogger<StoreViewModel> log)
+        IDropService drops, IAppStateService state, ICountryService country, IProfileService profile,
+        ILogger<StoreViewModel> log)
     {
         _log = log;
+        _country = country;
+        _profile = profile;
+
+        // Another country = other prices: rebuild the tiles (and close an open preview that shows the old price).
+        _country.CountryChanged += (_, _) => MainThread.BeginInvokeOnMainThread(OnCountryChanged);
+        _profile.PropertyChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            OnPropertyChanged(nameof(AvatarPath));
+            OnPropertyChanged(nameof(HasAvatar));
+            OnPropertyChanged(nameof(HasNoAvatar));
+            OnPropertyChanged(nameof(Initials));
+        });
         _catalog = catalog;
         _wallet = wallet;
         _inventory = inventory;
@@ -49,6 +64,15 @@ public sealed partial class StoreViewModel : ObservableObject
     public ObservableCollection<CaseCardViewModel> Cases { get; } = new();
 
     public string BalanceText => $"◆ {_wallet.Balance:N0}";
+
+    /// <summary>"🇺🇦 Ukraine · prices −30%"</summary>
+    public string PriceRegionText => $"{_country.Current.Display} · {_country.Current.PriceNote}";
+
+    // The user's picture next to the wallet
+    public string? AvatarPath => _profile.AvatarPath;
+    public bool HasAvatar => _profile.HasAvatar;
+    public bool HasNoAvatar => _profile.HasNoAvatar;
+    public string Initials => _profile.Initials;
     public string CountText => $"{Cases.Count} cases available.";
 
     [ObservableProperty]
@@ -94,7 +118,7 @@ public sealed partial class StoreViewModel : ObservableObject
         var model = _catalog.GetCases().FirstOrDefault(c => c.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (model is null) return false;
 
-        OpenPreview(new CaseCardViewModel(model));
+        OpenPreview(new CaseCardViewModel(model, _country.PriceFor(model.Price)));
         return true;
     }
 
@@ -103,7 +127,7 @@ public sealed partial class StoreViewModel : ObservableObject
     private void OpenPreview(CaseCardViewModel card)
     {
         Preview?.Dispose();
-        Preview = new CasePreviewViewModel(card.Model, _wallet, _inventory, _drops, _log, ClosePreview);
+        Preview = new CasePreviewViewModel(card.Model, card.Price, _wallet, _inventory, _drops, _log, ClosePreview);
         _log.LogDebug("Preview opened: {Case}", card.Model.Name);
     }
 
@@ -112,6 +136,25 @@ public sealed partial class StoreViewModel : ObservableObject
     {
         Preview?.Dispose();
         Preview = null;
+    }
+
+    private void OnCountryChanged()
+    {
+        try
+        {
+            RefreshForCountry();
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Could not refresh the store after the country changed");
+        }
+    }
+
+    private void RefreshForCountry()
+    {
+        OnPropertyChanged(nameof(PriceRegionText));
+        if (Preview is { IsOpening: false }) ClosePreview(); // its price is out of date
+        ApplyFilter();
     }
 
     private void ApplyFilter()
@@ -124,7 +167,7 @@ public sealed partial class StoreViewModel : ObservableObject
             .Where(c => query.Length == 0 || c.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
 
         Cases.Clear();
-        foreach (var c in result) Cases.Add(new CaseCardViewModel(c));
+        foreach (var c in result) Cases.Add(new CaseCardViewModel(c, _country.PriceFor(c.Price)));
         OnPropertyChanged(nameof(CountText));
     }
 }

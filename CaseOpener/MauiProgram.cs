@@ -43,6 +43,14 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDeepLinkService, DeepLinkService>();
         builder.Services.AddSingleton<IPricingService, PricingService>();
         builder.Services.AddSingleton<IDialogService, DialogService>();
+
+        // Device APIs behind interfaces (so a ViewModel can be tested without a phone)
+        builder.Services.AddSingleton<IMediaPicker>(MediaPicker.Default);
+        builder.Services.AddSingleton<IGeolocation>(Geolocation.Default);
+        builder.Services.AddSingleton<IGeocoding>(Geocoding.Default);
+        builder.Services.AddSingleton<IPermissionService, PermissionService>();
+        builder.Services.AddSingleton<ICountryService, CountryService>();
+        builder.Services.AddSingleton<IProfileService, ProfileService>();
         builder.Services.AddSingleton<ILogFileReader, LogFileReader>();
 
         // Authentication, session and access control

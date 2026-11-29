@@ -20,12 +20,30 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IAccessGuard _guard;
     private readonly IWalletService _wallet;
     private readonly ICertificateCheckService _certCheck;
+    private readonly IProfileService _profile;
+    private readonly ICountryService _country;
 
     public SettingsViewModel(IThemeService theme, IDeepLinkService links, ISyncService sync, IInventoryApi api,
         IDialogService dialogs, ISessionService session, IAuthService auth, IAccessGuard guard,
-        IWalletService wallet, ICertificateCheckService certCheck, ILogger<SettingsViewModel> log)
+        IWalletService wallet, ICertificateCheckService certCheck, IProfileService profile, ICountryService country,
+        ILogger<SettingsViewModel> log)
     {
         _certCheck = certCheck;
+        _profile = profile;
+        _country = country;
+
+        _profile.PropertyChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            OnPropertyChanged(nameof(AvatarPath));
+            OnPropertyChanged(nameof(HasAvatar));
+            OnPropertyChanged(nameof(HasNoAvatar));
+            OnPropertyChanged(nameof(Initials));
+        });
+        _country.CountryChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            OnPropertyChanged(nameof(CountryText));
+            OnPropertyChanged(nameof(SelectedCountryIndex));
+        });
         _dialogs = dialogs;
         _log = log;
         _session = session;
@@ -74,6 +92,75 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Bound to IsVisible of the administrator-only sections (the first line of defence).</summary>
     public bool IsAdmin => _session.IsInRole(UserRole.Administrator);
+
+    // ---- Avatar ----
+
+    public string? AvatarPath => _profile.AvatarPath;
+    public bool HasAvatar => _profile.HasAvatar;
+    public bool HasNoAvatar => _profile.HasNoAvatar;
+    public string Initials => _profile.Initials;
+
+    [RelayCommand]
+    private Task TakeAvatarPhotoAsync() => _profile.TakePhotoAsync();
+
+    [RelayCommand]
+    private Task PickAvatarPhotoAsync() => _profile.PickPhotoAsync();
+
+    [RelayCommand]
+    private void RemoveAvatar() => _profile.RemoveAvatar();
+
+    // ---- Region and prices ----
+
+    /// <summary>Countries that have their own price level, plus "Other".</summary>
+    public IReadOnlyList<CountryInfo> Countries { get; } = CountryCatalog.All.Append(CountryCatalog.Other).ToList();
+
+    public IReadOnlyList<string> CountryNames => Countries.Select(c => c.Display).ToList();
+
+    /// <summary>"🇺🇦 Ukraine · prices −30% · Device region"</summary>
+    public string CountryText => $"{_country.Current.Display} · {_country.Current.PriceNote} · {_country.SourceText}";
+
+    public int SelectedCountryIndex
+    {
+        get
+        {
+            var i = Countries.ToList().FindIndex(c => c.Code == _country.Current.Code);
+            return i;
+        }
+        set
+        {
+            if (_changingCountry || value < 0 || value >= Countries.Count || Countries[value].Code == _country.Current.Code) return;
+
+            // Do the work AFTER the picker has finished its own callback (changing prices rebuilds the store tiles).
+            _changingCountry = true;
+            var code = Countries[value].Code;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try { _country.SetManual(code); }
+                catch (Exception ex) { _log.LogError(ex, "Could not change the country to {Code}", code); }
+                finally { _changingCountry = false; }
+            });
+        }
+    }
+
+    private bool _changingCountry;
+
+    [ObservableProperty]
+    private string countryStatus = string.Empty;
+
+    [RelayCommand]
+    private void UseDeviceRegion()
+    {
+        _country.UseDeviceRegion();
+        CountryStatus = "Using the region of the device.";
+    }
+
+    [RelayCommand]
+    private async Task DetectCountryAsync()
+    {
+        CountryStatus = "Detecting…";
+        var result = await _country.DetectByLocationAsync();
+        CountryStatus = result.Message;
+    }
 
     // ---- Biometric sign-in ----
 

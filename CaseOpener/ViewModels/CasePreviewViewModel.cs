@@ -25,10 +25,11 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
     private readonly Action _close;
     private readonly ILogger _log;
 
-    public CasePreviewViewModel(CaseModel model, IWalletService wallet, IInventoryService inventory,
+    public CasePreviewViewModel(CaseModel model, int price, IWalletService wallet, IInventoryService inventory,
         IDropService drops, ILogger log, Action close)
     {
         _log = log;
+        Price = price;
         Model = model;
         _wallet = wallet;
         _inventory = inventory;
@@ -45,17 +46,20 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
     }
 
     public CaseModel Model { get; }
+
+    /// <summary>What this case costs in the user's country.</summary>
+    public int Price { get; }
     public string Name => Model.Name;
-    public string PriceText => $"◆ {Model.Price:N0}";
+    public string PriceText => $"◆ {Price:N0}";
     public string ItemCountText => $"{Model.Items.Count} possible items";
     public Rarity TopRarity => Model.TopRarity;
     public ObservableCollection<RarityGroup> Groups { get; }
 
     public int Balance => _wallet.Balance;
-    public bool CanAfford => _wallet.Balance >= Model.Price;
+    public bool CanAfford => _wallet.Balance >= Price;
     public bool CanOpen => CanAfford && !IsOpening;
-    public string OpenButtonText => IsOpening ? "OPENING…" : $"OPEN CASE   ◆ {Model.Price:N0}";
-    public string? Hint => CanAfford ? null : $"Not enough coins — you need ◆ {Model.Price - _wallet.Balance:N0} more.";
+    public string OpenButtonText => IsOpening ? "OPENING…" : $"OPEN CASE   ◆ {Price:N0}";
+    public string? Hint => CanAfford ? null : $"Not enough coins — you need ◆ {Price - _wallet.Balance:N0} more.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanOpen), nameof(OpenButtonText))]
@@ -92,14 +96,14 @@ public sealed partial class CasePreviewViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task OpenCaseAsync()
     {
-        if (!_wallet.TrySpend(Model.Price))
+        if (!_wallet.TrySpend(Price))
         {
             _log.LogWarning("Case {Case} not opened: not enough coins ({Balance} < {Price})",
-                Model.Name, _wallet.Balance, Model.Price);
+                Model.Name, _wallet.Balance, Price);
             return;
         }
 
-        _log.LogInformation("Opening case {Case} for {Price} coins", Model.Name, Model.Price);
+        _log.LogInformation("Opening case {Case} for {Price} coins", Model.Name, Price);
 
         LastResult = null; // hides the previous result
         IsOpening = true;

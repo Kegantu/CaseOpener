@@ -16,6 +16,35 @@
             <!-- Account -->
             <VerticalStackLayout Spacing="12">
                 <Label Text="ACCOUNT" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                <!-- Avatar: take a photo (camera permission) or choose one from the gallery -->
+                <Border Style="{StaticResource TileBorder}" Padding="18,14">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                        <Border WidthRequest="84" HeightRequest="84" Padding="0" StrokeShape="Ellipse" StrokeThickness="2"
+                                VerticalOptions="Center"
+                                Stroke="{AppThemeBinding Light={StaticResource AccentBrushLight}, Dark={StaticResource AccentBrushDark}}"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceHoverLight}, Dark={StaticResource SurfaceHoverDark}}">
+                            <Grid>
+                                <Label Text="{Binding Initials}" IsVisible="{Binding HasNoAvatar}" FontAttributes="Bold" FontSize="28"
+                                       HorizontalOptions="Center" VerticalOptions="Center"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
+                                <Image Source="{Binding AvatarPath}" IsVisible="{Binding HasAvatar}" Aspect="AspectFill" />
+                            </Grid>
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                            <Label Text="Profile picture" Style="{StaticResource CardTitle}" />
+                            <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Center">
+                                <Button Text="📷 Take photo" Command="{Binding TakeAvatarPhotoCommand}"
+                                        Style="{StaticResource GhostButton}" HeightRequest="40" Padding="14,0" Margin="0,0,8,8" FontSize="13" />
+                                <Button Text="🖼 Choose" Command="{Binding PickAvatarPhotoCommand}"
+                                        Style="{StaticResource GhostButton}" HeightRequest="40" Padding="14,0" Margin="0,0,8,8" FontSize="13" />
+                                <Button Text="Remove" Command="{Binding RemoveAvatarCommand}" IsVisible="{Binding HasAvatar}"
+                                        Style="{StaticResource GhostButton}" HeightRequest="40" Padding="14,0" Margin="0,0,0,8" FontSize="13" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
                 <Border Style="{StaticResource TileBorder}" Padding="18,14">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2" VerticalOptions="Center">
@@ -36,6 +65,30 @@
                         </VerticalStackLayout>
                         <Switch Grid.Column="1" IsToggled="{Binding BiometricEnabled}" VerticalOptions="Center" />
                     </Grid>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Region: case prices depend on the country -->
+            <VerticalStackLayout Spacing="12">
+                <Label Text="REGION &amp; PRICES" Style="{StaticResource Muted}" FontAttributes="Bold" />
+                <Label Style="{StaticResource Muted}"
+                       Text="Case prices in the store depend on the country you live in. By default the region of the device is used; you can also choose a country or detect it by your location." />
+
+                <Border Style="{StaticResource TileBorder}" Padding="18,14">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding CountryText}" Style="{StaticResource CardTitle}" LineBreakMode="WordWrap" MaxLines="3" />
+                        <Border Style="{StaticResource FieldBorder}">
+                            <Picker Title="Choose country" ItemsSource="{Binding CountryNames}"
+                                    SelectedIndex="{Binding SelectedCountryIndex}" Style="{StaticResource FieldPicker}" />
+                        </Border>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Text="Use device region" Command="{Binding UseDeviceRegionCommand}"
+                                    Style="{StaticResource GhostButton}" HeightRequest="40" FontSize="13" />
+                            <Button Grid.Column="1" Text="📍 Detect by location" Command="{Binding DetectCountryCommand}"
+                                    Style="{StaticResource GhostButton}" HeightRequest="40" FontSize="13" />
+                        </Grid>
+                        <Label Text="{Binding CountryStatus}" Style="{StaticResource Muted}" />
+                    </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
 
